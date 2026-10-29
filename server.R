@@ -2148,6 +2148,8 @@ spectral.plot
              checkboxGroupInput('show_vars', 'Elemental lines to show:',
              choices=lineOptions(), selected = optionLines())
          })
+         # Render even while the Counts tab is hidden so input$show_vars is set for PCA, ratios, ternary and ML
+         outputOptions(output, "defaultlines", suspendWhenHidden = FALSE)
          
 
 
@@ -3888,7 +3890,7 @@ secondDefaultSelect <- reactive({
   })
   
   output$ratioFocusShape <- renderUI({
-      if(input$ratiocolour=="Focus"){selectInput('ratiofocusshape', "Choose Label", choices=c("None", names(values[["DF"]])), selected="None")} else {
+      if(input$ratiocolour=="Focus"){selectInput('ratiofocusshape', "Choose Shape", choices=c("None", names(values[["DF"]])), selected="None")} else {
           p()
       }
       
@@ -4019,6 +4021,7 @@ secondDefaultSelect <- reactive({
   })
   
   plotInput4focus <- reactive({
+      req(input$ratiofocusvariable, input$ratiofocuslabel, input$ratiofocusshape)
       
       ratio.frame <- ratioFrame()
       
@@ -4035,22 +4038,29 @@ secondDefaultSelect <- reactive({
       
       if (input$ratiocolour == "Focus" && input$ratiofocuslabel=="None") {colnames(new.ratio.table) <- c("Spectrum", "X", "Y", "Selected")}
       
-      if(input$ratiofocusshape!="None" && input$ratiofocuslabel=="None"){
-          new.ratio.table$Shape <- ratio.frame[,input$ratiofocusshape]
-          colnames(new.ratio.table) <- c("Spectrum", "X", "Y", "Selected", input$ratiofocusshape)
-      }
-      
-      if (!input$elipseplot2 && input$ratiocolour == "Focus" && input$ratiofocuslabel=="None") {select.plot <- ggplot(new.ratio.table, aes(X, Y, colour=Selected, shape=.data[[input$ratiofocusshape]])) + geom_point(size=input$spotsize2) + gghighlight(Selected %in% c(input$ratiofocuschoice), use_group_by=FALSE, use_direct_label=FALSE) + coord_cartesian(xlim = rangesratio$x, ylim = rangesratio$y, expand = TRUE) +  scale_x_continuous(ratio.names.x) + scale_y_continuous(ratio.names.y) + theme(axis.text.x = element_text(size=15)) + theme(axis.text.y = element_text(size=15)) + theme(axis.title.x = element_text(size=15)) + theme(axis.title.y = element_text(size=15, angle=90)) + theme(plot.title=element_text(size=20)) + theme(legend.title=element_text(size=15)) + theme_light()}
-      
-      if (input$elipseplot2 && input$ratiocolour == "Focus"  && input$ratiofocuslabel=="None") {select.plot <- ggplot(new.ratio.table, aes(X, Y, colour=Selected, shape=input$ratiofocusshape)) + geom_point(size=input$spotsize2) + gghighlight(Selected %in% c(input$ratiofocuschoice), use_group_by=FALSE, use_direct_label=FALSE) + scale_x_continuous(ratio.names.x) + coord_cartesian(xlim = rangesratio$x, ylim = rangesratio$y, expand = TRUE) + scale_y_continuous(ratio.names.y) + theme(axis.text.x = element_text(size=15)) + theme(axis.text.y = element_text(size=15)) + theme(axis.title.x = element_text(size=15)) + theme(axis.title.y = element_text(size=15, angle=90)) + theme(plot.title=element_text(size=20)) + theme(legend.title=element_text(size=15)) + stat_ellipse() + theme_light()}
-      
       if (input$ratiocolour == "Focus" && input$ratiofocuslabel!="None") {newer.ratio.table <- ratio.frame[,c("Spectrum", "X", "Y", input$ratiofocusvariable, input$ratiofocuslabel)]}
       
       if (input$ratiocolour == "Focus" && input$ratiofocuslabel!="None") {colnames(newer.ratio.table) <- c("Spectrum", "X", "Y", "Selected", "Label")}
       
-      if (!input$elipseplot2 && input$ratiocolour == "Focus" && input$ratiofocuslabel!="None") {select.plot <- ggplot(newer.ratio.table, aes(X, Y, colour=Selected, shape=input$ratiofocusshape)) + geom_point(size=input$spotsize2) + gghighlight(Selected %in% c(input$ratiofocuschoice), use_group_by=FALSE, use_direct_label=TRUE, label_key=Label) + coord_cartesian(xlim = rangesratio$x, ylim = rangesratio$y, expand = TRUE) +  scale_x_continuous(ratio.names.x) + scale_y_continuous(ratio.names.y) + theme(axis.text.x = element_text(size=15)) + theme(axis.text.y = element_text(size=15)) + theme(axis.title.x = element_text(size=15)) + theme(axis.title.y = element_text(size=15, angle=90)) + theme(plot.title=element_text(size=20)) + theme(legend.title=element_text(size=15)) + theme_light()}
+      # Shape is mapped only when a variable is chosen ("None" is not a column); blank values get an "NA" shape instead of being dropped
+      focus.aes <- aes(X, Y, colour=Selected)
+      focus.shape <- NULL
+      if(input$ratiofocusshape!="None"){
+          shape.values <- as.character(ratio.frame[,input$ratiofocusshape])
+          shape.values[is.na(shape.values)] <- "NA"
+          shape.values <- as.factor(shape.values)
+          if(input$ratiofocuslabel=="None"){new.ratio.table$Shape <- shape.values} else {newer.ratio.table$Shape <- shape.values}
+          focus.aes <- aes(X, Y, colour=Selected, shape=Shape)
+          focus.shape <- scale_shape_manual(input$ratiofocusshape, values=1:nlevels(shape.values))
+      }
       
-      if (input$elipseplot2 && input$ratiocolour == "Focus"  && input$ratiofocuslabel!="None") {select.plot <- ggplot(newer.ratio.table, aes(X, Y, colour=Selected, shape=input$ratiofocusshape)) + geom_point(size=input$spotsize2) + gghighlight(Selected %in% c(input$ratiofocuschoice), use_group_by=FALSE, use_direct_label=TRUE, label_key=Label) + coord_cartesian(xlim = rangesratio$x, ylim = rangesratio$y, expand = TRUE) + scale_x_continuous(ratio.names.x) + scale_y_continuous(ratio.names.y) + theme(axis.text.x = element_text(size=15)) + theme(axis.text.y = element_text(size=15)) + theme(axis.title.x = element_text(size=15)) + theme(axis.title.y = element_text(size=15, angle=90)) + theme(plot.title=element_text(size=20)) + theme(legend.title=element_text(size=15)) + stat_ellipse() + theme_light()}
+      if (!input$elipseplot2 && input$ratiocolour == "Focus" && input$ratiofocuslabel=="None") {select.plot <- ggplot(new.ratio.table, focus.aes) + geom_point(size=input$spotsize2) + gghighlight(Selected %in% c(input$ratiofocuschoice), use_group_by=FALSE, use_direct_label=FALSE) + coord_cartesian(xlim = rangesratio$x, ylim = rangesratio$y, expand = TRUE) +  scale_x_continuous(ratio.names.x) + scale_y_continuous(ratio.names.y) + focus.shape + theme(axis.text.x = element_text(size=15)) + theme(axis.text.y = element_text(size=15)) + theme(axis.title.x = element_text(size=15)) + theme(axis.title.y = element_text(size=15, angle=90)) + theme(plot.title=element_text(size=20)) + theme(legend.title=element_text(size=15)) + theme_light()}
+      
+      if (input$elipseplot2 && input$ratiocolour == "Focus"  && input$ratiofocuslabel=="None") {select.plot <- ggplot(new.ratio.table, focus.aes) + geom_point(size=input$spotsize2) + gghighlight(Selected %in% c(input$ratiofocuschoice), use_group_by=FALSE, use_direct_label=FALSE) + scale_x_continuous(ratio.names.x) + coord_cartesian(xlim = rangesratio$x, ylim = rangesratio$y, expand = TRUE) + scale_y_continuous(ratio.names.y) + focus.shape + theme(axis.text.x = element_text(size=15)) + theme(axis.text.y = element_text(size=15)) + theme(axis.title.x = element_text(size=15)) + theme(axis.title.y = element_text(size=15, angle=90)) + theme(plot.title=element_text(size=20)) + theme(legend.title=element_text(size=15)) + stat_ellipse(aes(shape=NULL)) + theme_light()}
+      
+      if (!input$elipseplot2 && input$ratiocolour == "Focus" && input$ratiofocuslabel!="None") {select.plot <- ggplot(newer.ratio.table, focus.aes) + geom_point(size=input$spotsize2) + gghighlight(Selected %in% c(input$ratiofocuschoice), use_group_by=FALSE, use_direct_label=TRUE, label_key=Label) + coord_cartesian(xlim = rangesratio$x, ylim = rangesratio$y, expand = TRUE) +  scale_x_continuous(ratio.names.x) + scale_y_continuous(ratio.names.y) + focus.shape + theme(axis.text.x = element_text(size=15)) + theme(axis.text.y = element_text(size=15)) + theme(axis.title.x = element_text(size=15)) + theme(axis.title.y = element_text(size=15, angle=90)) + theme(plot.title=element_text(size=20)) + theme(legend.title=element_text(size=15)) + theme_light()}
+      
+      if (input$elipseplot2 && input$ratiocolour == "Focus"  && input$ratiofocuslabel!="None") {select.plot <- ggplot(newer.ratio.table, focus.aes) + geom_point(size=input$spotsize2) + gghighlight(Selected %in% c(input$ratiofocuschoice), use_group_by=FALSE, use_direct_label=TRUE, label_key=Label) + coord_cartesian(xlim = rangesratio$x, ylim = rangesratio$y, expand = TRUE) + scale_x_continuous(ratio.names.x) + scale_y_continuous(ratio.names.y) + focus.shape + theme(axis.text.x = element_text(size=15)) + theme(axis.text.y = element_text(size=15)) + theme(axis.title.x = element_text(size=15)) + theme(axis.title.y = element_text(size=15, angle=90)) + theme(plot.title=element_text(size=20)) + theme(legend.title=element_text(size=15)) + stat_ellipse(aes(shape=NULL)) + theme_light()}
       
       select.plot
       
