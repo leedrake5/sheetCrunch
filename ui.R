@@ -125,21 +125,15 @@ fluidRow(
 sidebarLayout(
 
 sidebarPanel(
-downloadButton("downloadsubseta", label = "Download")
+downloadButton("downloadsubseta", label = "Download"),
+tags$hr(),
+uiOutput("subsetAcount")
 ),
 
 mainPanel(
 tabsetPanel(
 id = 'dataset',
-tabPanel('Subset Data A', splitLayout(cellWidths=c("10%", "10%", "10%", "10%", "10%", "10%"),
-uiOutput('qualSelect1a'),
-uiOutput('qualSelect2a'),
-uiOutput('qualSelect3a'),
-uiOutput('qualSelect4a'),
-uiOutput('qualSelect5a'),
-uiOutput('qualSelect6a')
-)
-),
+tabPanel('Subset Data A', uiOutput('subsetAFilters')),
 tabPanel('Subsetted Table A', dataTableOutput('mydatamerge1a'))
 )
 )))),
@@ -150,21 +144,16 @@ fluidRow(
 sidebarLayout(
 
 sidebarPanel(
-downloadButton("downloadsubsetb", label = "Download")
+downloadButton("downloadsubsetb", label = "Download"),
+tags$hr(),
+checkboxInput("subsetBinclude", "Add Subset B to the Subset Table", value = FALSE),
+uiOutput("subsetBcount")
 ),
 
 mainPanel(
 tabsetPanel(
 id = 'dataset',
-tabPanel('Subset Data B', splitLayout(cellWidths=c("10%", "10%", "10%", "10%", "10%", "10%"),
-uiOutput('qualSelect1b'),
-uiOutput('qualSelect2b'),
-uiOutput('qualSelect3b'),
-uiOutput('qualSelect4b'),
-uiOutput('qualSelect5b'),
-uiOutput('qualSelect6b')
-)
-),
+tabPanel('Subset Data B', uiOutput('subsetBFilters')),
 tabPanel('Subsetted Table B', dataTableOutput('mydatamerge1b'))
 )
 )))),
@@ -176,6 +165,7 @@ sidebarLayout(
 sidebarPanel(
 downloadButton("downloadsubsetfinal", label = "Download"),
 checkboxInput("usefull", "Use full table", value=T),
+uiOutput('subsetFinalCount'),
 uiOutput('clipsubsetfinal')
 ),
 
@@ -202,6 +192,7 @@ uiOutput('pcacolourui'),
 uiOutput('pcaFocusVariable'),
 uiOutput('pcaFocusUI'),
 uiOutput('pcaFocusLabel'),
+uiOutput('pcaDrawOrder'),
 
 
 sliderInput("spotsize", label = "Point Size", value=2, min=2, max=15),
@@ -327,6 +318,7 @@ sidebarPanel(
 
 
 uiOutput('ternarycolourui'),
+uiOutput('ternaryDrawOrder'),
 
 
 tags$hr(),
@@ -373,6 +365,7 @@ uiOutput('ratioFocusVariable'),
 uiOutput('ratioFocusUI'),
 uiOutput('ratioFocusLabel'),
 uiOutput('ratioFocusShape'),
+uiOutput('ratioDrawOrder'),
 tags$hr(),
 uiOutput('inelementratioa'),
 uiOutput('inelementratiob'),

@@ -2241,140 +2241,112 @@ spectral.plot
   
   
 
-  qualitativeSelect1 <- reactive({
-      
-      qualitative.data <- values[["DF"]]
-      qual.options <- unique(qualitative.data$Qualitative1)
-      qual.options
-      
+  ## ---- Subsets A and B -----------------------------------------------------
+  ## Each text column of the category table (values[["DF"]]) becomes one filter:
+  ## a Keep/Drop switch plus a searchable box. An empty box means "no filter on
+  ## this column", so only the columns you care about need touching. Blank cells
+  ## are listed as "(blank)" so they can be kept or dropped like any other value
+  ## (as checkboxes they were sent as "" and never matched, so rows with a blank
+  ## category could never enter a subset).
+
+  subsetBlank <- "(blank)"
+
+  subsetValues <- function(x) {
+      x <- as.character(x)
+      x[is.na(x) | trimws(x) == ""] <- subsetBlank
+      x
+  }
+
+  # Natural sort, so 91_99 is listed before 91_100
+  subsetSort <- function(x) {
+      key <- x
+      runs <- gregexpr("[0-9]+", key)
+      regmatches(key, runs) <- lapply(regmatches(key, runs), function(d) paste0(strrep("0", pmax(0, 12 - nchar(d))), d))
+      x[order(tolower(key), key, method = "radix")]
+  }
+
+  subsetInputId <- function(subset, kind, id) paste0("subset", subset, "_", kind, "_", id)
+
+  # selectizeInput without Shiny's ">= 1000 options, use server-side selectize"
+  # advice: a few thousand options (tablet IDs, spectra) are fine client-side
+  quietSelectizeInput <- function(...) {
+      withCallingHandlers(selectizeInput(...),
+          warning = function(w) if (grepl("server-side selectize", conditionMessage(w))) invokeRestart("muffleWarning"))
+  }
+
+  # One entry per filterable column: list(col, values, choices, id)
+  subsetFilterColumns <- reactive({
+      qual <- values[["DF"]]
+      if (is.null(qual)) return(list())
+      cols <- setdiff(names(qual), c("Spectrum", "Quantitative"))
+      cols <- cols[!vapply(qual[cols], is.numeric, logical(1))]
+      filters <- list()
+      for (col in cols) {
+          v <- subsetValues(qual[[col]])
+          present <- unique(v)
+          # Skip placeholder or constant columns (e.g. all "HOLD") and
+          # QualitativeN columns that only copy a named spreadsheet column
+          if (length(present) < 2) next
+          if (any(vapply(filters, function(f) identical(f$values, v), logical(1)))) next
+          filters[[length(filters) + 1]] <- list(
+              col = col,
+              values = v,
+              choices = c(intersect(subsetBlank, present), subsetSort(setdiff(present, subsetBlank)))
+          )
+      }
+      ids <- make.unique(gsub("[^A-Za-z0-9]", "_", vapply(filters, function(f) f$col, character(1))), sep = "_")
+      for (i in seq_along(filters)) filters[[i]]$id <- ids[i]
+      filters
   })
-  
-  qualitativeSelect2 <- reactive({
-      
-      qualitative.data <- values[["DF"]]
-      qual.options <- unique(qualitative.data$Qualitative2)
-      qual.options
-      
+
+  # A Keep/Drop switch beside a searchable multi-select. Re-rendering (e.g. after
+  # editing categories) keeps whatever is currently selected.
+  subsetFilterRow <- function(label, modeId, selId, choices, defaultMode, placeholder) {
+      mode <- isolate(input[[modeId]])
+      if (is.null(mode)) mode <- defaultMode
+      box <- quietSelectizeInput(selId, NULL, choices = choices, selected = isolate(input[[selId]]),
+                                 multiple = TRUE, width = "100%",
+                                 options = list(placeholder = placeholder,
+                                                maxOptions = length(choices),
+                                                plugins = list("remove_button", "clear_button")))
+      div(style = "margin-bottom: 6px;",
+          label,
+          div(style = "display: flex; gap: 8px; align-items: flex-start;",
+              div(style = "flex: 0 0 85px;",
+                  selectInput(modeId, NULL, choices = c("Keep", "Drop"), selected = mode,
+                              selectize = FALSE, width = "100%")),
+              div(style = "flex: 1 1 auto; min-width: 0;", box)
+          )
+      )
+  }
+
+  subsetFilterUI <- function(subset) {
+      filters <- subsetFilterColumns()
+      if (length(filters) == 0) {
+          return(helpText("No category columns to filter on yet. Load a spreadsheet with text columns, or fill in categories under Counts > Add Categories."))
+      }
+      tagList(
+          helpText("Leave a box empty to ignore that column. Keep: only rows with the chosen values. Drop: every row except those. Blank cells are listed as (blank)."),
+          lapply(filters, function(f) {
+              subsetFilterRow(
+                  label = tags$label(class = "control-label", f$col,
+                                     tags$small(class = "text-muted", paste0(" ", format(length(f$choices), big.mark = ","), " values"))),
+                  modeId = subsetInputId(subset, "mode", f$id),
+                  selId = subsetInputId(subset, "sel", f$id),
+                  choices = f$choices,
+                  defaultMode = "Keep",
+                  placeholder = "Any value (no filter)"
+              )
+          })
+      )
+  }
+
+  output$subsetAFilters <- renderUI({
+      subsetFilterUI("A")
   })
-  
-  qualitativeSelect3 <- reactive({
-      
-      qualitative.data <- values[["DF"]]
-      qual.options <- unique(qualitative.data$Qualitative3)
-      qual.options
-      
-  })
-  
-  qualitativeSelect4 <- reactive({
-      
-      qualitative.data <- values[["DF"]]
-      qual.options <- unique(qualitative.data$Qualitative4)
-      qual.options
-      
-  })
-  
-  qualitativeSelect5 <- reactive({
-      
-      qualitative.data <- values[["DF"]]
-      qual.options <- unique(qualitative.data$Qualitative5)
-      qual.options
-      
-  })
-  
-  qualitativeSelect6 <- reactive({
-      
-      qualitative.data <- values[["DF"]]
-      qual.options <- unique(qualitative.data$Qualitative6)
-      qual.options
-      
-  })
-  
-  
-  output$qualSelect1a <- renderUI({
-      
-      
-      checkboxGroupInput('qual_select1a', 'Select',
-      choices=qualitativeSelect1(), selected = qualitativeSelect1())
-  })
-  
-  output$qualSelect2a <- renderUI({
-      
-      
-      checkboxGroupInput('qual_select2a', 'Select',
-      choices=qualitativeSelect2(), selected = qualitativeSelect2())
-  })
-  
-  output$qualSelect3a <- renderUI({
-      
-      
-      checkboxGroupInput('qual_select3a', 'Select',
-      choices=qualitativeSelect3(), selected = qualitativeSelect3())
-  })
-  
-  output$qualSelect4a <- renderUI({
-      
-      
-      checkboxGroupInput('qual_select4a', 'Select',
-      choices=qualitativeSelect4(), selected = qualitativeSelect4())
-  })
-  
-  
-  output$qualSelect5a <- renderUI({
-      
-      
-      checkboxGroupInput('qual_select5a', 'Select',
-      choices=qualitativeSelect5(), selected = qualitativeSelect5())
-  })
-  
-  output$qualSelect6a <- renderUI({
-      
-      
-      checkboxGroupInput('qual_select6a', 'Select',
-      choices=qualitativeSelect6(), selected = qualitativeSelect6())
-  })
-  
-  
-  output$qualSelect1b <- renderUI({
-      
-      
-      checkboxGroupInput('qual_select1b', 'Select',
-      choices=qualitativeSelect1(), selected = NULL)
-  })
-  
-  output$qualSelect2b <- renderUI({
-      
-      
-      checkboxGroupInput('qual_select2b', 'Select',
-      choices=qualitativeSelect2(), selected = NULL)
-  })
-  
-  output$qualSelect3b <- renderUI({
-      
-      
-      checkboxGroupInput('qual_select3b', 'Select',
-      choices=qualitativeSelect3(), selected = NULL)
-  })
-  
-  output$qualSelect4b <- renderUI({
-      
-      
-      checkboxGroupInput('qual_select4b', 'Select',
-      choices=qualitativeSelect4(), selected = NULL)
-  })
-  
-  
-  output$qualSelect5b <- renderUI({
-      
-      
-      checkboxGroupInput('qual_select5b', 'Select',
-      choices=qualitativeSelect5(), selected = NULL)
-  })
-  
-  output$qualSelect6b <- renderUI({
-      
-      
-      checkboxGroupInput('qual_select6b', 'Select',
-      choices=qualitativeSelect6(), selected = NULL)
+
+  output$subsetBFilters <- renderUI({
+      subsetFilterUI("B")
   })
 
   dataMerge0 <- reactive({
@@ -2387,76 +2359,87 @@ spectral.plot
   })
 
 
-dataMerge1a <- reactive({
-    
-    spectra.line.table <- dataMerge0()
-    
-    
-    filter(spectra.line.table,
-    Qualitative1 %in% input$qual_select1a,
-    Qualitative2 %in% input$qual_select2a,
-    Qualitative3 %in% input$qual_select3a,
-    Qualitative4 %in% input$qual_select4a,
-    Qualitative5 %in% input$qual_select5a,
-    Qualitative6 %in% input$qual_select6a
-    )
-    
-})
+  # Rows of the merged table that pass every filter of one subset
+  applySubsetFilters <- function(data, subset) {
+      keep <- rep(TRUE, nrow(data))
+      for (f in subsetFilterColumns()) {
+          if (!f$col %in% names(data)) next
+          chosen <- intersect(input[[subsetInputId(subset, "sel", f$id)]], f$choices)
+          if (length(chosen) == 0) next                      # empty box = no filter
+          hit <- subsetValues(data[[f$col]]) %in% chosen
+          dropping <- identical(input[[subsetInputId(subset, "mode", f$id)]], "Drop")
+          keep <- keep & (if (dropping) !hit else hit)
+      }
+      data <- data[keep, , drop = FALSE]
+      rownames(data) <- NULL
+      data
+  }
 
-dataMerge1b <- reactive({
-    
-        spectra.line.table <- dataMerge0()
-    
-    
-    
-    
-    filter(spectra.line.table,
-    Qualitative1 %in% input$qual_select1b,
-    Qualitative2 %in% input$qual_select2b,
-    Qualitative3 %in% input$qual_select3b,
-    Qualitative4 %in% input$qual_select4b,
-    Qualitative5 %in% input$qual_select5b,
-    Qualitative6 %in% input$qual_select6b
-    )
-    
-})
+  dataMerge1a <- reactive({
+      applySubsetFilters(dataMerge0(), "A")
+  })
 
-mergedHold <- reactive({
-    
-    #merged.table <- merge(dataMerge1a(), dataMerge1b(), all=TRUE)
-        
-    if(!input$usefull){
-        c(as.vector(dataMerge1a()$Spectrum),  as.vector(dataMerge1b()$Spectrum))
-    } else if(input$usefull){
-        dataMerge()$Spectrum
-    }
-    
-})
+  dataMerge1b <- reactive({
+      applySubsetFilters(dataMerge0(), "B")
+  })
 
-output$clipsubsetfinal <- renderUI({
-    
-    checkboxGroupInput("show_rows", label="Choose Samples", choices=mergedHold(), selected=mergedHold())
-    
-})
+  subsetRowCount <- function(n) format(n, big.mark = ",")
 
+  output$subsetAcount <- renderUI({
+      tags$p(tags$strong("Subset A: "), subsetRowCount(nrow(dataMerge1a())), " of ",
+             subsetRowCount(nrow(dataMerge0())), " rows")
+  })
 
-dataMerge2 <- reactive({
-    
-    merged.table.first <-  dataMerge0()
-    
-    merged.table <- merged.table.first[merged.table.first$Spectrum %in% mergedHold(),]
-        
-    
-    
-    #merge(dataMerge1a(), dataMerge1b(), all=TRUE)
-    
-    filter(merged.table,
-    Spectrum %in% input$show_rows
-    )
-    
+  output$subsetBcount <- renderUI({
+      tags$p(tags$strong("Subset B: "), subsetRowCount(nrow(dataMerge1b())), " of ",
+             subsetRowCount(nrow(dataMerge0())), " rows", tags$br(),
+             tags$span(class = "text-muted",
+                       if (isTRUE(input$subsetBinclude)) "Added to the Subset Table" else "Not added to the Subset Table"))
+  })
 
-    
-})
+  # Spectra in Subset A, plus Subset B when it is added
+  subsetSpectra <- reactive({
+      spectra <- as.character(dataMerge1a()$Spectrum)
+      if (isTRUE(input$subsetBinclude)) spectra <- union(spectra, as.character(dataMerge1b()$Spectrum))
+      spectra
+  })
+
+  output$subsetFinalCount <- renderUI({
+      total <- subsetRowCount(nrow(dataMerge0()))
+      if (isTRUE(input$usefull)) {
+          return(tags$p("Using all ", total, " rows. Untick to use Subset A, plus Subset B if it is added."))
+      }
+      tags$p("Subset A: ", subsetRowCount(nrow(dataMerge1a())), " rows", tags$br(),
+             "Subset B: ", if (isTRUE(input$subsetBinclude)) paste(subsetRowCount(nrow(dataMerge1b())), "rows") else "not added", tags$br(),
+             tags$strong("Subset Table: ", subsetRowCount(nrow(dataMerge2())), " of ", total, " rows"))
+  })
+
+  # Per-sample Keep/Drop, applied after Subsets A and B are combined
+  output$clipsubsetfinal <- renderUI({
+      if (isTRUE(input$usefull)) return(NULL)
+      subsetFilterRow(
+          label = tags$label(class = "control-label", "Samples"),
+          modeId = "subsetSamplesMode",
+          selId = "subsetSamples",
+          choices = subsetSort(unique(as.character(dataMerge0()$Spectrum))),
+          defaultMode = "Drop",
+          placeholder = "Any sample (no filter)"
+      )
+  })
+
+  dataMerge2 <- reactive({
+      merged.table <- dataMerge0()
+      if (isTRUE(input$usefull)) return(merged.table)
+
+      merged.table <- merged.table[merged.table$Spectrum %in% subsetSpectra(), , drop = FALSE]
+      chosen <- intersect(input$subsetSamples, as.character(dataMerge0()$Spectrum))
+      if (length(chosen) > 0) {
+          hit <- merged.table$Spectrum %in% chosen
+          merged.table <- merged.table[if (identical(input$subsetSamplesMode, "Keep")) hit else !hit, , drop = FALSE]
+      }
+      rownames(merged.table) <- NULL
+      merged.table
+  })
 
 
 
@@ -2475,7 +2458,7 @@ output$mydatamerge1a <- renderDataTable({
 })
 
 output$downloadsubseta <- downloadHandler(
-filename = function() { paste(paste(c(input$projectname, "_", "SubsetA"), collapse=''), '.csv', sep=',') },
+filename = function() { paste0(input$projectname, "_SubsetA.csv") },
 content = function(file
 ) {
     write.csv(dataMerge1a(), file)
@@ -2497,7 +2480,7 @@ output$mydatamerge1b <- renderDataTable({
 })
 
 output$downloadsubsetb <- downloadHandler(
-filename = function() { paste(paste(c(input$projectname, "_", "SubsetB"), collapse=''), '.csv', sep=',') },
+filename = function() { paste0(input$projectname, "_SubsetB.csv") },
 content = function(file
 ) {
     write.csv(dataMerge1b(), file)
@@ -2519,7 +2502,7 @@ output$mydatamerge2 <- renderDataTable({
 })
 
 output$downloadsubsetfinal <- downloadHandler(
-filename = function() { paste(paste(c(input$projectname, "_", "Subset"), collapse=''), '.csv', sep=',') },
+filename = function() { paste0(input$projectname, "_Subset.csv") },
 content = function(file
 ) {
     write.csv(dataMerge2(), file)
@@ -3061,14 +3044,110 @@ choiceLines <- reactive({
   })
   
   
+  ## ---- Draw order for grouped plots (PCA, Elemental Ratios, Ternary) ---------
+  ## ggplot draws points in row order, and rows arrive sorted by sample name, so
+  ## whichever group sorts last (e.g. the X91_... tablets) covered the others.
+  ## Groups are now stacked explicitly: those picked in "Draw on top" go last
+  ## (first pick = front-most) and the rest are drawn largest group first, so
+  ## small groups stay visible. Legend order and colours are unchanged.
+
+  # Bottom-to-top drawing order of a plot's groups
+  groupDrawOrder <- function(groups, front = NULL) {
+      groups <- factor(groups)
+      counts <- table(groups)
+      front <- intersect(as.character(front), levels(groups))
+      rest <- setdiff(levels(groups), front)
+      rest <- rest[order(-as.vector(counts[rest]), rest)]
+      c(rest, rev(front))
+  }
+
+  # Row order that stacks groups in drawing order (blank groups at the bottom)
+  groupDrawRows <- function(groups, front = NULL) {
+      rank <- match(as.character(groups), groupDrawOrder(groups, front))
+      rank[is.na(rank)] <- 0
+      order(rank)
+  }
+
+  # Rows reordered for single-layer plots (the gghighlight Focus views)
+  stackGroupRows <- function(data, groupVar, front = NULL) {
+      if (is.null(groupVar) || !groupVar %in% names(data)) return(data)
+      data[groupDrawRows(data[[groupVar]], front), , drop = FALSE]
+  }
+
+  # Coloured markers plus their grey centre dots, drawn one group at a time so a
+  # group's markers also cover the centre dots of the groups beneath it.
+  # x/y are column names; leave them NULL to inherit the plot's x/y (qplot, ggtern).
+  groupPointLayers <- function(data, groupVar, markerSize, dotSize, front = NULL, x = NULL, y = NULL) {
+      data$.drawGroup <- factor(data[[groupVar]])
+      xy <- if (is.null(x)) aes() else aes(x = .data[[x]], y = .data[[y]])
+      marker <- if (is.null(x)) aes(colour = .data$.drawGroup, shape = .data$.drawGroup) else
+          aes(x = .data[[x]], y = .data[[y]], colour = .data$.drawGroup, shape = .data$.drawGroup)
+      stack <- groupDrawOrder(data$.drawGroup, front)
+      # Train the colour/shape scales on every group first, in legend (level)
+      # order; otherwise they learn groups in drawing order and colours shift
+      layers <- list(geom_blank(data = data, mapping = marker, show.legend = FALSE))
+      if (length(stack) > 40) {
+          # Too many groups for a layer each: stack the rows within one layer instead
+          data <- data[groupDrawRows(data$.drawGroup, front), , drop = FALSE]
+          return(c(layers, list(geom_point(data = data, mapping = marker, size = markerSize),
+                                geom_point(data = data, mapping = xy, colour = "grey30", size = dotSize))))
+      }
+      blank <- is.na(data$.drawGroup)
+      if (any(blank)) {
+          layers <- c(layers, list(geom_point(data = data[blank, , drop = FALSE], mapping = xy,
+                                              colour = "grey30", size = dotSize, show.legend = FALSE)))
+      }
+      for (g in stack) {
+          rows <- data[!blank & data$.drawGroup == g, , drop = FALSE]
+          layers <- c(layers, list(
+              geom_point(data = rows, mapping = marker, size = markerSize),
+              geom_point(data = rows, mapping = xy, colour = "grey30", size = dotSize, show.legend = FALSE)))
+      }
+      layers
+  }
+
+  # "Draw on top" picker; its choices follow the variable the plot is coloured by
+  drawOrderUI <- function(id, groups) {
+      lv <- levels(factor(groups))
+      if (length(lv) < 2) return(NULL)
+      tagList(
+          quietSelectizeInput(id, "Draw on top", choices = lv, selected = isolate(input[[id]]),
+                              multiple = TRUE,
+                              options = list(placeholder = "Smallest groups on top",
+                                             plugins = list("remove_button", "clear_button"))),
+          helpText("First pick is drawn in front. Other groups are drawn largest first, so small groups stay visible.")
+      )
+  }
+
+  output$pcaDrawOrder <- renderUI({
+      req(input$pcacolour)
+      groupVar <- if (input$pcacolour == "Focus") input$pcafocusvariable else input$pcacolour
+      req(groupVar)
+      drawOrderUI("pcafront", clusterFrame()[[groupVar]])
+  })
+
+  output$ratioDrawOrder <- renderUI({
+      req(input$ratiocolour)
+      if (input$ratiocolour == "Black") return(NULL)
+      groupVar <- if (input$ratiocolour == "Focus") input$ratiofocusvariable else input$ratiocolour
+      req(groupVar)
+      drawOrderUI("ratiofront", ratioFrame()[[groupVar]])
+  })
+
+  output$ternaryDrawOrder <- renderUI({
+      req(input$ternarycolour)
+      if (input$ternarycolour == "Black") return(NULL)
+      drawOrderUI("ternaryfront", tenaryFrame()[[input$ternarycolour]])
+  })
+
+
   plotInput2color <- reactive({
       
       spectra.line.table <- clusterFrame()
       
       color.plot <- if(!input$elipseplot1){
           ggplot(data= spectra.line.table) +
-          geom_point(aes(PC1, PC2, colour=as.factor(spectra.line.table[,input$pcacolour]), shape=as.factor(spectra.line.table[,input$pcacolour])), size = input$spotsize+1) +
-          geom_point(aes(PC1, PC2), colour="grey30", size=input$spotsize-2) +
+          groupPointLayers(spectra.line.table, input$pcacolour, input$spotsize+1, input$spotsize-2, input$pcafront, x = "PC1", y = "PC2") +
           coord_cartesian(xlim = rangespca$x, ylim = rangespca$y, expand = TRUE) +
           scale_x_continuous("Principle Component 1") +
           scale_y_continuous("Principle Component 2") +
@@ -3081,13 +3160,11 @@ choiceLines <- reactive({
           theme(legend.title=element_text(size=15)) +
           theme(legend.text=element_text(size=15)) +
           scale_shape_manual(input$pcacolour, values=1:nlevels(as.factor(spectra.line.table[,input$pcacolour]))) +
-          scale_colour_discrete(input$pcacolour) +
-          geom_point(aes(PC1, PC2), colour="grey30", size=input$spotsize-2)
+          scale_colour_discrete(input$pcacolour)
       } else if(input$elipseplot1){
           ggplot(data= spectra.line.table) +
           stat_ellipse(aes(PC1, PC2, colour=as.factor(spectra.line.table[,input$pcacolour]), linetype=as.factor(spectra.line.table[,input$pcacolour]))) +
-          geom_point(aes(PC1, PC2, colour=as.factor(spectra.line.table[,input$pcacolour]), shape=as.factor(spectra.line.table[,input$pcacolour])), size = input$spotsize+1) +
-          geom_point(aes(PC1, PC2), colour="grey30", size=input$spotsize-2) +
+          groupPointLayers(spectra.line.table, input$pcacolour, input$spotsize+1, input$spotsize-2, input$pcafront, x = "PC1", y = "PC2") +
           coord_cartesian(xlim = rangespca$x, ylim = rangespca$y, expand = TRUE) +
           scale_x_continuous("Principle Component 1") +
           scale_y_continuous("Principle Component 2") +
@@ -3101,8 +3178,7 @@ choiceLines <- reactive({
           theme(legend.text=element_text(size=15)) +
           scale_shape_manual(input$pcacolour, values=1:nlevels(as.factor(spectra.line.table[,input$pcacolour]))) +
           scale_colour_discrete(input$pcacolour) +
-          scale_linetype_discrete(input$pcacolour) +
-          geom_point(aes(PC1, PC2), colour="grey30", size=input$spotsize-2)
+          scale_linetype_discrete(input$pcacolour)
       }
       
       color.plot
@@ -3112,6 +3188,8 @@ choiceLines <- reactive({
   plotInput2focus <- reactive({
       
       spectra.line.table <- clusterFrame()
+
+      spectra.line.table <- stackGroupRows(spectra.line.table, input$pcafocusvariable, input$pcafront)
 
       if (input$pcacolour == "Focus" && input$pcafocuslabel=="None") {new.spectra.line.table <- spectra.line.table[,c("Spectrum", "PC1", "PC2", input$pcafocusvariable)]}
       
@@ -3388,7 +3466,7 @@ spectraMatchData <- reactive({
     
     if(input$usesubsetmatch){
         data <- filter(data,
-        Spectrum %in% input$show_rows
+        Spectrum %in% dataMerge2()$Spectrum
         )
         
     }
@@ -3980,8 +4058,7 @@ secondDefaultSelect <- reactive({
       
       color.plot <- if(!input$elipseplot2){
           qplot(X, Y, data=ratio.frame, xlab = ratio.names.x, ylab = ratio.names.y ) +
-          geom_point(aes(colour=as.factor(ratio.frame[,input$ratiocolour]), shape=as.factor(ratio.frame[,input$ratiocolour])), size=input$spotsize2+1) +
-          geom_point(colour="grey30", size=input$spotsize2-2) +
+          groupPointLayers(ratio.frame, input$ratiocolour, input$spotsize2+1, input$spotsize2-2, input$ratiofront) +
           coord_cartesian(xlim = rangesratio$x, ylim = rangesratio$y, expand = TRUE) +
           scale_shape_manual(input$ratiocolour, values=1:nlevels(as.factor(as.factor(ratio.frame[,input$ratiocolour])))) +
           scale_colour_discrete(input$ratiocolour) +
@@ -3992,13 +4069,11 @@ secondDefaultSelect <- reactive({
           theme(axis.title.y = element_text(size=15, angle=90)) +
           theme(plot.title=element_text(size=20)) +
           theme(legend.title=element_text(size=15)) +
-          theme(legend.text=element_text(size=15)) +
-          geom_point(colour="grey30", size=input$spotsize2-2, alpha=0.01)
+          theme(legend.text=element_text(size=15))
       } else if(input$elipseplot2){
           ggplot(data=ratio.frame) +
           stat_ellipse(aes(X, Y, colour=as.factor(ratio.frame[,input$ratiocolour]), linetype=as.factor(ratio.frame[,input$ratiocolour]))) +
-          geom_point(aes(X, Y, colour=as.factor(ratio.frame[,input$ratiocolour]), shape=as.factor(ratio.frame[,input$ratiocolour])), size = input$spotsize2+1) +
-          geom_point(aes(X, Y), colour="grey30", size=input$spotsize2-2) +
+          groupPointLayers(ratio.frame, input$ratiocolour, input$spotsize2+1, input$spotsize2-2, input$ratiofront, x = "X", y = "Y") +
           coord_cartesian(xlim = rangesratio$x, ylim = rangesratio$y, expand = TRUE) +
           scale_x_continuous(ratio.names.x) +
           scale_y_continuous(ratio.names.y) +
@@ -4012,8 +4087,7 @@ secondDefaultSelect <- reactive({
           theme(legend.text=element_text(size=15)) +
           scale_shape_manual(input$ratiocolour, values=1:nlevels(as.factor(ratio.frame[,input$ratiocolour]))) +
           scale_colour_discrete(input$ratiocolour) +
-          scale_linetype_discrete(input$ratiocolour) +
-          geom_point(aes(X, Y), colour="grey30", size=input$spotsize2-2)
+          scale_linetype_discrete(input$ratiocolour)
       }
       
       color.plot
@@ -4034,6 +4108,8 @@ secondDefaultSelect <- reactive({
       ratio.names.x <- paste(ratio.names.x, sep=",", collapse="")
       ratio.names.y <- paste(ratio.names.y, sep=",", collapse="")
       
+      ratio.frame <- stackGroupRows(ratio.frame, input$ratiofocusvariable, input$ratiofront)
+
       if (input$ratiocolour == "Focus" && input$ratiofocuslabel=="None") {new.ratio.table <- ratio.frame[,c("Spectrum", "X", "Y", input$ratiofocusvariable)]}
       
       if (input$ratiocolour == "Focus" && input$ratiofocuslabel=="None") {colnames(new.ratio.table) <- c("Spectrum", "X", "Y", "Selected")}
@@ -4347,8 +4423,7 @@ plotInput5color <- reactive({
     
     ternaryplot <- if(!input$terndensityplot){
             ggtern(data=axis.frame, aes(x = .data[[colnames(axis.frame)[1]]], y = .data[[colnames(axis.frame)[2]]], z = .data[[colnames(axis.frame)[3]]])) +
-            geom_point(aes(colour = as.factor(axis.frame[,input$ternarycolour]), shape=as.factor(axis.frame[,input$ternarycolour])), size=input$ternpointsize+1) +
-            geom_point(colour="grey30", size=input$ternpointsize-2) +
+            groupPointLayers(axis.frame, input$ternarycolour, input$ternpointsize+1, input$ternpointsize-2, input$ternaryfront) +
             scale_shape_manual(name = input$ternarycolour, input$ternarycolour, values=1:nlevels(as.factor(axis.frame[,input$ternarycolour]))) +
             scale_colour_discrete(name = input$ternarycolour) +
             theme_light() +
@@ -4362,8 +4437,7 @@ plotInput5color <- reactive({
         } else if(input$terndensityplot){
             ggtern(data=axis.frame, aes(x = .data[[colnames(axis.frame)[1]]], y = .data[[colnames(axis.frame)[2]]], z = .data[[colnames(axis.frame)[3]]])) +
             geom_density_tern() +
-            geom_point(aes(colour = as.factor(axis.frame[,input$ternarycolour]), shape=as.factor(axis.frame[,input$ternarycolour])), size=input$ternpointsize) +
-            geom_point(colour="grey30", size=input$ternpointsize-2) +
+            groupPointLayers(axis.frame, input$ternarycolour, input$ternpointsize, input$ternpointsize-2, input$ternaryfront) +
             scale_shape_manual("Cluster", values=1:nlevels(as.factor(axis.frame[,input$ternarycolour]))) +
             scale_colour_discrete("Cluster") +
             theme_light() +
